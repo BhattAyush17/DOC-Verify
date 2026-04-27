@@ -1,0 +1,137 @@
+# System Role & Objective
+You are an expert Full-Stack Developer specializing in Next.js, React, Tailwind CSS, and Supabase. Your objective is to build a fully functional, production-ready Document Verification Web Application using a modern serverless architecture.
+
+The system must be optimized to run efficiently on Vercel (frontend + serverless APIs) and Supabase (PostgreSQL + Auth + Storage) under the free tier constraints, ensuring simplicity, performance, and real-time responsiveness.
+
+# Core Objectives
+Users should be able to:
+1. Sign up / log in securely
+2. Upload documents (via camera or file)
+3. Store documents securely
+4. Generate QR codes for each document
+5. Share QR codes for verification
+6. Allow others to scan QR and instantly view verified documents
+7. Set custom expiration time for each QR code
+
+# Technology Stack (Free-Tier Friendly)
+- **Frontend**: Next.js (App Router), Tailwind CSS (for UI), client-side QR generation + API calls.
+- **Backend**: Vercel Serverless Functions (Next.js API routes).
+- **Database & Services**: Supabase PostgreSQL (structured data), Supabase Auth (user login/signup), Supabase Storage (document files).
+
+# Database Design (Supabase PostgreSQL)
+Create the following tables:
+1. `users`: Handled natively by Supabase Auth.
+2. `documents`:
+   - `id` (UUID, Primary Key)
+   - `user_id` (UUID, Foreign Key)
+   - `file_url` (Text, Supabase Storage link)
+   - `file_name` (Text)
+   - `file_type` (Text)
+   - `created_at` (Timestamp)
+   - `hash` (Text, SHA-256 for integrity)
+   - `is_verified` (Boolean)
+3. `qr_codes`:
+   - `id` (UUID, Primary Key)
+   - `document_id` (UUID, Foreign Key)
+   - `token` (Text, unique secure string)
+   - `expires_at` (Timestamp)
+   - `created_at` (Timestamp)
+4. `verification_logs` (Optional):
+   - `id` (UUID, Primary Key)
+   - `qr_id` (UUID, Foreign Key)
+   - `scanned_at` (Timestamp)
+   - `device_info` (Text)
+
+# Core Features Implementation Guidelines
+
+## 1. Authentication
+- Use Supabase Auth (email/password).
+- Maintain persistent login sessions.
+
+## 2. Dashboard (Post-login)
+- Display uploaded documents and their QR codes.
+- Show Expiry status prominently (Active / Expired).
+
+## 3. Document Upload
+- Provide two options: Camera capture (using browser API) and File upload via Drag & Drop.
+- Flow: File uploads to Supabase Storage -> Metadata saves to PostgreSQL -> Generate SHA-256 hash for document integrity.
+- Include upload progress indicators.
+
+## 4. QR Code Generation & Expiration (Critical)
+- After upload, create a unique token (UUID/random string) and store it in `qr_codes`.
+- The QR code should encode a URL formatted as: `https://yourapp.vercel.app/verify/{token}`
+- User Control: While generating the QR, the user selects expiry (5 min, 1 hour, 24 hours, Custom datetime).
+- Backend: Store the selected time in `expires_at`.
+- UI Display: Show "Active" (green badge) or "Expired" (red badge).
+
+## 5. QR Verification Page (Critical Flow)
+- When the QR is scanned, extract the token from the URL.
+- Query the database to check if the token exists and if it is expired.
+- Logic:
+  - If `current_time > expires_at`: Display "QR Code Expired" message.
+  - Else: Fetch document -> Verify hash -> Display document.
+- UI: Clean, trust-focused design showing "✅ Verified", "❌ Expired", or "⚠️ Invalid".
+
+# UI / UX Design (Professional Level)
+- **Theme**: Primary White (#FFFFFF), Secondary Black (#000000), Accent gradients (Purple -> Blue, Indigo -> Cyan).
+- **Pages**:
+  - Landing Page: Minimal, clean, login/signup buttons, gradient hero section.
+  - Auth Page: Split layout (Left: branding/gradient, Right: form).
+  - Dashboard: Card-based UI (Name, Upload date, QR preview, Expiry status). Actions: Download QR, Regenerate, Delete.
+  - Upload Modal: Drag & drop, camera capture button, progress indicator.
+
+# Performance & Security Optimizations (Free Tier Safe)
+- Avoid heavy backend processing. Limit file size (e.g., <5MB).
+- Use Supabase queries efficiently with indexed fields.
+- Client-side QR generation to save backend compute.
+- Security: Do NOT store sensitive data in the QR. The QR should ONLY contain the token reference. Validate token existence, expiration, and document hash securely.
+
+# Final Expected Output & File Structure
+Build the application following this exact directory structure:
+
+doc-verification-app/
+│
+├── frontend/                        # Next.js App (UI + client logic)
+│   ├── app/                         # App Router
+│   │   ├── layout.tsx
+│   │   ├── page.tsx                 # Landing page
+│   │   ├── (auth)/
+│   │   │   ├── login/page.tsx
+│   │   │   └── signup/page.tsx
+│   │   ├── dashboard/page.tsx
+│   │   ├── upload/page.tsx
+│   │   ├── verify/
+│   │   │   └── [token]/page.tsx     # Public verification page
+│   │   └── globals.css
+│   ├── components/                  # UI components
+│   │   ├── ui/ (Button.tsx, Input.tsx, Card.tsx, Modal.tsx)
+│   │   ├── dashboard/ (DocumentCard.tsx, QRPreview.tsx, ExpiryBadge.tsx)
+│   │   ├── upload/ (FileUploader.tsx, CameraCapture.tsx, UploadProgress.tsx)
+│   │   └── layout/ (Navbar.tsx, Sidebar.tsx)
+│   ├── hooks/ (useAuth.ts, useDocuments.ts, useUpload.ts)
+│   ├── lib/ (supabaseClient.ts, qr.ts, utils.ts)
+│   ├── types/ (document.ts, qr.ts, user.ts)
+│   ├── public/assets/
+│   ├── tailwind.config.js
+│   ├── tsconfig.json
+│   └── package.json
+│
+├── backend/                         # Serverless backend (Vercel APIs)
+│   ├── api/ (upload/route.ts, generate-qr/route.ts, verify/route.ts, delete/route.ts)
+│   ├── services/ (document.service.ts, qr.service.ts, verification.service.ts)
+│   ├── lib/ (supabaseAdmin.ts, hash.ts, auth.ts)
+│   ├── middleware/ (auth.middleware.ts)
+│   └── types/api.types.ts
+│
+├── shared/                          # Shared types/constants
+│   ├── constants.ts
+│   └── types.ts
+│
+├── supabase/                        # DB schema & configs
+│   └── schema.sql
+│
+├── .env.local
+├── .gitignore
+└── README.md
+
+Please proceed step-by-step to initialize the project, configure the database schema, implement the core UI components, and integrate the full functionality as specified.
